@@ -40,6 +40,7 @@
   h1{font-size:15px; font-weight:500; letter-spacing:.08em; margin:0 0 0 -16px}
   header p{margin:0; font-size:13px; color:var(--rule); letter-spacing:.04em}
   .hamburger{display:none}
+  .pname{display:none}
   #catalog-close{display:none}
   .backdrop{display:none}
   .layout{
@@ -187,6 +188,17 @@
       letter-spacing:.1em; text-transform:uppercase; color:var(--rule); border:1px solid var(--dim);
       padding:10px 14px; min-height:44px; border-radius:6px; width:max-content;
     }
+    /* Phone layout, "just the a" (owner 2026-11-27, artifactdata review): the stage is cropped to the letter
+       in JS (phoneView), so the a fills ~80% of the screen; leaders and drawn labels would point off the crop,
+       so the part's name shows as real text (.pname) instead; the letter scrolls with the page so the card
+       gets the room; h1 no longer hangs 16px left (it touched the screen edge). */
+    h1{margin-left:0}
+    main{position:static; padding-top:0}
+    .layout{padding:4px 12px 40px; gap:10px}
+    .leader,.label-art{display:none}
+    .hint{padding:2px 0 4px}
+    .pname{display:block; margin:0; min-height:1.3em; font-size:19px; font-weight:500; letter-spacing:.02em; text-transform:lowercase; text-align:center}
+    .catalog:not(.open){box-shadow:none} /* the closed drawer's shadow leaked onto the left edge of the page */
   }
 .lf-lang{font:inherit;font-size:12px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:4px;padding:2px 4px;margin-left:10px;opacity:.7}.lf-lang[hidden]{display:none}
 </style>
@@ -228,6 +240,7 @@
       <g id="scene"></g>
     </svg>
     <p class="hint" id="hint" data-i18n="hint_start">Hover a part of the letter, or pick one from the catalog</p>
+    <p class="pname" id="pname" aria-hidden="true"></p>
   </main>
 
   <div class="readout" id="readout" aria-live="polite">
@@ -241,7 +254,7 @@ const CARD_FILES = ["stem","bowl","finial","ball-terminal","spur","counter",
 const OBJ_DIR = "../objects/";
 // ---- languages (artifactdata item 288, 2026-11-14) ----
 const LANGS = {en:"English",es:"Español",fr:"Français",it:"Italiano",pt:"Português",de:"Deutsch",ja:"日本語",zh:"中文"};
-const UI = {"en": {"title": "Anatomy of a — Clarendon", "h1": "anatomy of a", "sub": "Clarendon LT Std Roman — a cartographer catalog", "open_catalog": "Open catalog", "close": "&times; Close", "territory": "Territory", "reference": "Reference", "objects": "Objects (11)", "stage": "Interactive anatomical diagram of the lowercase letter a in Clarendon, sourced live from the objects/ markdown cards", "hint_start": "Hover a part of the letter, or pick one from the catalog", "hint_cards": "Hover a part of the letter — each card loads live from <code>objects/*.md</code>", "empty": "Every card names what a change <strong>hits</strong> — and the neighbour it <strong>does not hit</strong>, even though that is the word everyone reaches for. The faint marker near the base is a <strong>ghost</strong>: a part with a name and nothing behind it.", "ghost_caps": "GHOST", "doc_kind": "Instructions for reading the map, not a part of the letter", "st:live": "live", "st:live-derived": "live-derived", "st:leftover": "leftover", "st:ghost": "ghost", "ty:stroke": "stroke", "ty:stroke-ending": "stroke-ending", "ty:metric": "metric", "ty:negative-space": "negative-space", "ty:correction": "correction", "role:identity.md": "who this cartographer is, and who reads the map it makes", "role:rules.md": "how a part earns a card, and what live/leftover/ghost mean here", "role:examples.md": "the catalog itself — this diagram is that catalog, made hoverable", "role:readme.md": "how a stranger, human or model, is meant to walk this repo", "role:reference/card-types.md": "the closed set of card shapes a part can take", "role:reference/naming-collisions.md": "words a reader reaches for that mean something else here", "role:reference/walk-order.md": "the exact hop order: catalog, one card, stop", "role:reference/decisions.md": "judgment calls made while mapping this letter, and why"}};
+const UI = {"en": {"title": "Anatomy of a — Clarendon", "h1": "anatomy of a", "sub": "Clarendon LT Std Roman — a cartographer catalog", "open_catalog": "Open catalog", "close": "&times; Close", "territory": "Territory", "reference": "Reference", "objects": "Objects (11)", "stage": "Interactive anatomical diagram of the lowercase letter a in Clarendon, sourced live from the objects/ markdown cards", "hint_start": "Hover a part of the letter, or pick one from the catalog", "hint_cards": "Hover a part of the letter — each card loads live from <code>objects/*.md</code>", "hint_start_tap": "Tap a part of the letter, or pick one from the catalog", "hint_cards_tap": "Tap a part of the letter — each card loads live from <code>objects/*.md</code>", "empty": "Every card names what a change <strong>hits</strong> — and the neighbour it <strong>does not hit</strong>, even though that is the word everyone reaches for. The faint marker near the base is a <strong>ghost</strong>: a part with a name and nothing behind it.", "ghost_caps": "GHOST", "doc_kind": "Instructions for reading the map, not a part of the letter", "st:live": "live", "st:live-derived": "live-derived", "st:leftover": "leftover", "st:ghost": "ghost", "ty:stroke": "stroke", "ty:stroke-ending": "stroke-ending", "ty:metric": "metric", "ty:negative-space": "negative-space", "ty:correction": "correction", "role:identity.md": "who this cartographer is, and who reads the map it makes", "role:rules.md": "how a part earns a card, and what live/leftover/ghost mean here", "role:examples.md": "the catalog itself — this diagram is that catalog, made hoverable", "role:readme.md": "how a stranger, human or model, is meant to walk this repo", "role:reference/card-types.md": "the closed set of card shapes a part can take", "role:reference/naming-collisions.md": "words a reader reaches for that mean something else here", "role:reference/walk-order.md": "the exact hop order: catalog, one card, stop", "role:reference/decisions.md": "judgment calls made while mapping this letter, and why"}};
 const QLANG = new URLSearchParams(location.search).get("lang");
 const LANG = (()=>{ if(LANGS[QLANG]) return QLANG; let c=""; try{ c=localStorage.getItem("lf-lang")||""; }catch(e){}
   if(LANGS[c]) return c; const n=(navigator.language||"en").slice(0,2).toLowerCase(); return LANGS[n]?n:"en"; })();
@@ -254,7 +267,10 @@ function goLang(c){ if(!LANGS[c]||c===LANG) return; const u=new URL(location.hre
 addEventListener("message",e=>{ if(!/^(https:\/\/(www\.)?artifactdata\.net|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(e.origin)) return;
   const d=e.data; if(d&&d.type==="lang") goLang(d.lang); });
 document.documentElement.lang = LANG; document.title = T("title");
-document.querySelectorAll("[data-i18n]").forEach(e=>e.innerHTML=T(e.dataset.i18n));
+// touch screens can't hover: the hint says "tap" there (2026-11-27)
+const COARSE = matchMedia("(pointer:coarse)").matches;
+const HK = k => (COARSE && UI.en[k+"_tap"]) ? k+"_tap" : k;
+document.querySelectorAll("[data-i18n]").forEach(e=>e.innerHTML=T(HK(e.dataset.i18n)));
 document.querySelectorAll("[data-i18n-aria]").forEach(e=>e.setAttribute("aria-label",T(e.dataset.i18nAria)));
 { const sel=document.getElementById("lf-lang"); sel.innerHTML=Object.entries(LANGS).map(([c,n])=>`<option value="${c}" lang="${c}">${n}</option>`).join("");
   sel.value=LANG; sel.onchange=()=>{ try{ localStorage.setItem("lf-lang",sel.value); }catch(e){} goLang(sel.value); };
@@ -326,6 +342,7 @@ Promise.all([dataP, labelsP, Promise.all(CARD_FILES.map(loadCard))]).then(([data
   const S = document.getElementById("scene");
   const readout = document.getElementById("readout");
   const hint = document.getElementById("hint");
+  const pname = document.getElementById("pname");
   const catalog = document.getElementById("catalog");
   const NS = "http://www.w3.org/2000/svg";
   const el = (n,a={})=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
@@ -518,7 +535,8 @@ Promise.all([dataP, labelsP, Promise.all(CARD_FILES.map(loadCard))]).then(([data
     current=null;
     readout.classList.remove("is-ghost");
     readout.innerHTML = '<p class="empty">' + T('empty') + '</p>';
-    hint.innerHTML = T('hint_cards');
+    hint.innerHTML = T(HK('hint_cards'));
+    pname.textContent = '';
   }
   function render(id){
     const card = byId[id]; if(!card) return;
@@ -531,6 +549,7 @@ Promise.all([dataP, labelsP, Promise.all(CARD_FILES.map(loadCard))]).then(([data
       const n=document.getElementById("metric-"+t); if(n) n.classList.add("on");
     });
     hint.textContent = " ";
+    pname.textContent = m.name;
     const isGhost = m.status === "ghost";
     readout.classList.toggle("is-ghost", isGhost);
     const bodyHtml = mdToHtml(card.body, {skipFirstHeading:true});
@@ -574,7 +593,7 @@ Promise.all([dataP, labelsP, Promise.all(CARD_FILES.map(loadCard))]).then(([data
   };
   async function renderDoc(path){
     const doc = await loadDoc(path);
-    hint.innerHTML = T('hint_cards');
+    hint.innerHTML = T(HK('hint_cards'));
     readout.classList.remove("is-ghost");
     readout.innerHTML =
       `<span class="src">${doc.path}</span>
@@ -666,6 +685,28 @@ Promise.all([dataP, labelsP, Promise.all(CARD_FILES.map(loadCard))]).then(([data
   // tool, a late-loading web font reflowing the title/subtitle) -- observing the header's
   // own box is what actually stays correct regardless of why it changed.
   new ResizeObserver(syncHeaderHeight).observe(headerEl);
+
+  // ---- phone view, "just the a" (owner 2026-11-27): under 600px crop the stage to the letter so it fills
+  // ~80% of the width (it was drawn at a fifth of its size, ~110px), and give every part a tap area of at
+  // least 44px. The metric parts (x-height, overshoot, baseline) sit as bands just above and below the letter,
+  // where their lines are (their desktop hit boxes are out right, beside the labels, off the crop); the ghost
+  // foot serif gets a taller box. Desktop (600px and up) keeps the original viewBox and boxes exactly.
+  const stage = document.getElementById("stage");
+  // bands are 96 font units tall = 44px at the narrowest phone (320px wide, 0.49 px per unit)
+  const VB_DESK = stage.getAttribute("viewBox"), VB_PHONE = "-20 -595 600 720";
+  const PHONE_BOX = {"x-height":{x:0,y:-588,width:280,height:100}, "overshoot":{x:280,y:-588,width:280,height:100},
+                     "baseline":{x:0,y:22,width:560,height:96}, "foot-serif":{x:382,y:-48,width:116,height:96}};
+  const boxEls = {};
+  S.querySelectorAll(".hotspot").forEach(h=>{ const id = cards.find(c=>c.meta.name===h.getAttribute("aria-label"));
+    if(id && PHONE_BOX[id.meta.id]) boxEls[id.meta.id] = {el:h, desk:{x:h.getAttribute("x"),y:h.getAttribute("y"),width:h.getAttribute("width"),height:h.getAttribute("height")}}; });
+  const PHONE_MQ = matchMedia("(max-width:599px)");
+  function phoneView(){
+    const ph = PHONE_MQ.matches;
+    stage.setAttribute("viewBox", ph ? VB_PHONE : VB_DESK);
+    stage.style.aspectRatio = ph ? "600/720" : "";
+    for(const id in boxEls){ const b = ph ? PHONE_BOX[id] : boxEls[id].desk; for(const k in b) boxEls[id].el.setAttribute(k, b[k]); }
+  }
+  phoneView(); PHONE_MQ.addEventListener("change", phoneView);
 
   // identity.md first: who the cartographer is, before anything else -- the front
   // door, not the empty placeholder.
